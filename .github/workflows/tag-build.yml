@@ -3,6 +3,15 @@ name: Build desktop apps
 on:
   push:
     tags: ['**']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build and publish (e.g. v1.0.0)
+        required: true
+        type: string
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 permissions:
   contents: read
@@ -29,13 +38,15 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
           persist-credentials: false
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
       - name: Build and archive
         run: |
-          make SHELL=bash build-${{ matrix.target }}
+          git check-ref-format "refs/tags/$RELEASE_TAG"
+          GITHUB_REF_TYPE=tag GITHUB_REF_NAME="$RELEASE_TAG" make SHELL=bash build-${{ matrix.target }}
           test -n "$(find build -type f -print -quit)"
           tar -czf freerdp-cli-${{ matrix.target }}-${{ matrix.arch }}.tar.gz -C build .
       - uses: actions/upload-artifact@v7
@@ -43,3 +54,31 @@ jobs:
           name: freerdp-cli-${{ matrix.target }}-${{ matrix.arch }}
           path: freerdp-cli-*.tar.gz
           if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: freerdp-cli-*
+          merge-multiple: true
+          path: packages
+      - name: Publish packages and checksums
+        working-directory: packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" != -* ]]
+          files=(freerdp-cli-{darwin-universal,linux-amd64,windows-amd64}.tar.gz)
+          sha256sum "${files[@]}" > SHA256SUMS
+          files+=(SHA256SUMS)
+          if gh release view "$RELEASE_TAG" >/dev/null; then
+            gh release upload "$RELEASE_TAG" "${files[@]}"
+          else
+            gh release create "$RELEASE_TAG" --verify-tag --generate-notes "${files[@]}"
+          fi

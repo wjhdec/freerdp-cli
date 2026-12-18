@@ -143,8 +143,13 @@ tool github.com/egoist/mygo/cmd/mygo
 ### Git 版本与自动构建
 
 推送任意 Git 标签到 GitHub 后，Actions 会分别构建 Windows amd64、Linux amd64
-和 macOS Universal（Intel 与 Apple Silicon）。在对应运行记录的 Artifacts
-下载压缩包。macOS 产物为 .app，不含 DMG。工作流不会创建 Release。
+和 macOS Universal（Intel 与 Apple Silicon）。三平台全部成功后，工作流会创建
+Release 并生成更新说明，将三个压缩包和 `SHA256SUMS` 上传到 Assets，同时保留
+Actions Artifacts。macOS 产物为 .app，不含 DMG。
+
+已有标签可在 Actions → Build desktop apps → Run workflow 中选择 `main`，
+输入标签名（如 `v1.0.0`）重新构建。已有 Release 会保留原说明，同名附件不会
+被覆盖，若有冲突，上传步骤会报错。发布任务需要 `contents: write` 权限。
 
 例如，确认当前提交包含工作流后，可执行以下命令发布构建标签。
 
