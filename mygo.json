@@ -1,0 +1,14 @@
+{
+  "name": "FreeRDP CLI",
+  "slug": "freerdp-cli",
+  "identifier": "com.wjhdec.freerdpcli",
+  "version": "0.1.0",
+  "copyright": "© 2026 wjhdec",
+  "out": "build",
+  "linux": {
+    "categories": ["Network", "RemoteAccess"],
+    "comment": "跨平台 RDP 连接管理器",
+    "maintainer": "wjhdec",
+    "webview": false
+  }
+}

@@ -1,0 +1,45 @@
+name: Build desktop apps
+
+on:
+  push:
+    tags: ['**']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: windows
+            arch: amd64
+          - os: ubuntu-latest
+            target: linux
+            arch: amd64
+          - os: macos-latest
+            target: darwin
+            arch: universal
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Build and archive
+        run: |
+          make SHELL=bash build-${{ matrix.target }}
+          test -n "$(find build -type f -print -quit)"
+          tar -czf freerdp-cli-${{ matrix.target }}-${{ matrix.arch }}.tar.gz -C build .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: freerdp-cli-${{ matrix.target }}-${{ matrix.arch }}
+          path: freerdp-cli-*.tar.gz
+          if-no-files-found: error
